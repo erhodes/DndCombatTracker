@@ -30,7 +30,7 @@ import com.erhodes.dndcombattracker.model.Controller
 import com.erhodes.dndcombattracker.model.Creature
 
 @Composable
-fun DmScreen(viewModel: CombatViewModel) {
+fun DmScreen(viewModel: CombatViewModel, serverAddress: String? = null) {
     val state by viewModel.state.collectAsState()
     var showAdd by remember { mutableStateOf(false) }
     var showNewRound by remember { mutableStateOf(false) }
@@ -51,6 +51,12 @@ fun DmScreen(viewModel: CombatViewModel) {
                         RoundPhase.Resolved -> "Round ${state.round} — initiative order"
                     }
                     Text(subtitle, style = MaterialTheme.typography.bodyMedium)
+                    if (serverAddress != null) {
+                        Text(
+                            "Players connect at $serverAddress",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { showAdd = true }) { Text("Add Creature") }
@@ -78,7 +84,11 @@ fun DmScreen(viewModel: CombatViewModel) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(state.creatures, key = { it.id }) { creature ->
-                        CreatureRow(creature, onRemove = { viewModel.removeCreature(creature.id) })
+                        CreatureRow(
+                            creature = creature,
+                            phase = state.phase,
+                            onRemove = { viewModel.removeCreature(creature.id) },
+                        )
                     }
                 }
             }
@@ -99,8 +109,8 @@ fun DmScreen(viewModel: CombatViewModel) {
         NewRoundDialog(
             creatures = state.creatures.filter { it.controller is Controller.Dm },
             onConfirm = { speedFactors ->
+                // The VM auto-resolves once every creature (DM + players) has a speed factor.
                 speedFactors.forEach { (id, sf) -> viewModel.setSpeedFactor(id, sf) }
-                viewModel.resolveRound()
                 showNewRound = false
             },
             onDismiss = { showNewRound = false },
@@ -132,7 +142,13 @@ private fun HeaderCell(text: String, modifier: Modifier) {
 }
 
 @Composable
-private fun CreatureRow(creature: Creature, onRemove: () -> Unit) {
+private fun CreatureRow(creature: Creature, phase: RoundPhase, onRemove: () -> Unit) {
+    // While collecting, a creature with no speed factor yet is still being waited on.
+    val initLabel = when {
+        creature.initiative != null -> creature.initiative.toString()
+        phase == RoundPhase.CollectingSpeedFactors && creature.speedFactor == null -> "…"
+        else -> "—"
+    }
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
@@ -140,7 +156,7 @@ private fun CreatureRow(creature: Creature, onRemove: () -> Unit) {
         ) {
             Text(creature.name, modifier = Modifier.weight(3f))
             Text("${creature.currentHp} / ${creature.maxHp}", modifier = Modifier.weight(2f))
-            Text(creature.initiative?.toString() ?: "—", modifier = Modifier.weight(1f))
+            Text(initLabel, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = onRemove, modifier = Modifier.weight(1f)) { Text("Remove") }
         }
     }

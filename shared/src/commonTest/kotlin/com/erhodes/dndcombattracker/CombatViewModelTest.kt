@@ -4,7 +4,6 @@ import com.erhodes.dndcombattracker.model.Controller
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -24,13 +23,12 @@ class CombatViewModelTest {
     }
 
     @Test
-    fun resolveRound_sortsAscendingAndAssignsInitiativeToEveryCreature() {
+    fun round_autoResolvesWhenLastSpeedFactorArrives_sortedAscending() {
         val vm = CombatViewModel(Random(123))
         val ids = List(5) { vm.addCreature("c$it", maxHp = 10) }
 
         vm.beginNewRound()
         ids.forEachIndexed { index, id -> vm.setSpeedFactor(id, speedFactor = index) }
-        assertTrue(vm.resolveRound())
 
         val creatures = vm.state.value.creatures
         assertEquals(5, creatures.size)
@@ -42,18 +40,36 @@ class CombatViewModelTest {
     }
 
     @Test
-    fun resolveRound_failsWhenASpeedFactorIsMissing() {
+    fun round_staysCollectingWhileASpeedFactorIsMissing() {
         val vm = CombatViewModel()
         val first = vm.addCreature("A", maxHp = 10)
         vm.addCreature("B", maxHp = 10)
 
         vm.beginNewRound()
         vm.setSpeedFactor(first, speedFactor = 2)
-        // Second creature has no speed factor yet.
+        // Second creature has no speed factor yet, so the round must not resolve.
 
-        assertFalse(vm.resolveRound())
         assertEquals(RoundPhase.CollectingSpeedFactors, vm.state.value.phase)
         assertTrue(vm.state.value.creatures.all { it.initiative == null })
+    }
+
+    @Test
+    fun removingTheLastPendingCreature_resolvesTheRound() {
+        val vm = CombatViewModel(Random(1))
+        val present = vm.addCreature("Present", maxHp = 10)
+        val leaver = vm.addCreature("Leaver", maxHp = 10)
+
+        vm.beginNewRound()
+        vm.setSpeedFactor(present, speedFactor = 3)
+        assertEquals(RoundPhase.CollectingSpeedFactors, vm.state.value.phase)
+
+        // The only creature still owing a speed factor disconnects.
+        vm.removeCreature(leaver)
+
+        assertEquals(RoundPhase.Resolved, vm.state.value.phase)
+        val remaining = vm.state.value.creatures.single()
+        assertEquals("Present", remaining.name)
+        assertTrue(remaining.initiative != null)
     }
 
     @Test
@@ -63,7 +79,7 @@ class CombatViewModelTest {
 
         vm.beginNewRound()
         vm.setSpeedFactor(id, speedFactor = 3)
-        assertTrue(vm.resolveRound())
+        assertEquals(RoundPhase.Resolved, vm.state.value.phase)
         assertEquals(1, vm.state.value.round)
 
         vm.beginNewRound()
