@@ -26,10 +26,12 @@ import com.erhodes.dndcombattracker.model.Creature
 @Composable
 fun NewRoundDialog(
     creatures: List<Creature>,
+    initialSpeedFactors: Map<String, String> = emptyMap(),
     onConfirm: (speedFactors: Map<String, Int>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val entries = remember { mutableStateMapOf<String, String>() }
+    // Seeded from the previous round's entries so each creature keeps its last speed factor.
+    val entries = remember { mutableStateMapOf<String, String>().apply { putAll(initialSpeedFactors) } }
 
     val parsed: Map<String, Int>? = creatures
         .map { it.id to entries[it.id]?.toIntOrNull() }

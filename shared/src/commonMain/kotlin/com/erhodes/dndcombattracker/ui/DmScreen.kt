@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,6 +37,8 @@ fun DmScreen(viewModel: CombatViewModel, serverAddress: String? = null) {
     var showAdd by remember { mutableStateOf(false) }
     var showNewRound by remember { mutableStateOf(false) }
     var hpDialogFor by remember { mutableStateOf<String?>(null) }
+    // Persists each creature's last-entered speed factor across rounds (creatureId -> text).
+    val lastSpeedFactors = remember { mutableStateMapOf<String, String>() }
 
     MaterialTheme {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -111,9 +114,13 @@ fun DmScreen(viewModel: CombatViewModel, serverAddress: String? = null) {
     if (showNewRound) {
         NewRoundDialog(
             creatures = state.creatures.filter { it.controller is Controller.Dm },
+            initialSpeedFactors = lastSpeedFactors,
             onConfirm = { speedFactors ->
                 // The VM auto-resolves once every creature (DM + players) has a speed factor.
-                speedFactors.forEach { (id, sf) -> viewModel.setSpeedFactor(id, sf) }
+                speedFactors.forEach { (id, sf) ->
+                    lastSpeedFactors[id] = sf.toString()
+                    viewModel.setSpeedFactor(id, sf)
+                }
                 showNewRound = false
             },
             onDismiss = { showNewRound = false },

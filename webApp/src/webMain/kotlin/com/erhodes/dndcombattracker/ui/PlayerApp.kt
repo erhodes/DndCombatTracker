@@ -110,6 +110,8 @@ private fun EncounterView(
     val mine = snapshot.creatures.firstOrNull { it.id == myCreatureId }
     val needsSpeedFactor =
         snapshot.phase == RoundPhase.CollectingSpeedFactors && mine != null && mine.speedFactor == null
+    // Remembered across rounds so the prompt re-opens pre-filled with the last value entered.
+    var lastSpeedFactor by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
@@ -123,7 +125,13 @@ private fun EncounterView(
         Text(header, style = MaterialTheme.typography.titleMedium)
 
         if (needsSpeedFactor) {
-            SpeedFactorPrompt(onSubmit = onSubmit)
+            SpeedFactorPrompt(
+                initial = lastSpeedFactor,
+                onSubmit = { value ->
+                    lastSpeedFactor = value.toString()
+                    onSubmit(value)
+                },
+            )
         }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -135,8 +143,8 @@ private fun EncounterView(
 }
 
 @Composable
-private fun SpeedFactorPrompt(onSubmit: (Int) -> Unit) {
-    var text by remember { mutableStateOf("") }
+private fun SpeedFactorPrompt(initial: String, onSubmit: (Int) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
     val value = text.toIntOrNull()
 
     Card {
