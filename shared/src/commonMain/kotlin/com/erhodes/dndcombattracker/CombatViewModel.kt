@@ -61,6 +61,18 @@ class CombatViewModel(private val rng: Random = Random.Default) : ViewModel() {
         return id
     }
 
+    /**
+     * Adjusts a creature's current HP by [delta] (negative = damage, positive = heal),
+     * clamped to `0..maxHp`. Independent of the round phase.
+     */
+    fun applyHpChange(id: String, delta: Int) {
+        _state.update { s ->
+            s.copy(creatures = s.creatures.map {
+                if (it.id == id) it.copy(currentHp = (it.currentHp + delta).coerceIn(0, it.maxHp)) else it
+            })
+        }
+    }
+
     fun removeCreature(id: String) {
         _state.update { s -> s.copy(creatures = s.creatures.filterNot { it.id == id }) }
         // A disconnect that removes the last creature still owing a speed factor should let the

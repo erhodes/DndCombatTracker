@@ -73,6 +73,23 @@ class CombatViewModelTest {
     }
 
     @Test
+    fun applyHpChange_clampsBetweenZeroAndMax() {
+        val vm = CombatViewModel()
+        val id = vm.addCreature("Orc", maxHp = 8)
+
+        vm.applyHpChange(id, delta = -3)
+        assertEquals(5, vm.state.value.creatures.single().currentHp)
+
+        // Healing past max caps at maxHp.
+        vm.applyHpChange(id, delta = 10)
+        assertEquals(8, vm.state.value.creatures.single().currentHp)
+
+        // Damage past 0 floors at 0.
+        vm.applyHpChange(id, delta = -20)
+        assertEquals(0, vm.state.value.creatures.single().currentHp)
+    }
+
+    @Test
     fun beginNewRound_clearsPriorSpeedFactorsAndInitiativeAndBumpsRound() {
         val vm = CombatViewModel(Random(1))
         val id = vm.addCreature("A", maxHp = 10)

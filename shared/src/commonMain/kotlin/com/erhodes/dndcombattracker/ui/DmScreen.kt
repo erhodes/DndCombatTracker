@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,6 +35,7 @@ fun DmScreen(viewModel: CombatViewModel, serverAddress: String? = null) {
     val state by viewModel.state.collectAsState()
     var showAdd by remember { mutableStateOf(false) }
     var showNewRound by remember { mutableStateOf(false) }
+    var hpDialogFor by remember { mutableStateOf<String?>(null) }
 
     MaterialTheme {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -87,6 +89,7 @@ fun DmScreen(viewModel: CombatViewModel, serverAddress: String? = null) {
                         CreatureRow(
                             creature = creature,
                             phase = state.phase,
+                            onEditHp = { hpDialogFor = creature.id },
                             onRemove = { viewModel.removeCreature(creature.id) },
                         )
                     }
@@ -116,6 +119,18 @@ fun DmScreen(viewModel: CombatViewModel, serverAddress: String? = null) {
             onDismiss = { showNewRound = false },
         )
     }
+
+    val hpCreature = hpDialogFor?.let { id -> state.creatures.firstOrNull { it.id == id } }
+    if (hpCreature != null) {
+        HpDialog(
+            creature = hpCreature,
+            onApply = { delta ->
+                viewModel.applyHpChange(hpCreature.id, delta)
+                hpDialogFor = null
+            },
+            onDismiss = { hpDialogFor = null },
+        )
+    }
     }
 }
 
@@ -142,7 +157,12 @@ private fun HeaderCell(text: String, modifier: Modifier) {
 }
 
 @Composable
-private fun CreatureRow(creature: Creature, phase: RoundPhase, onRemove: () -> Unit) {
+private fun CreatureRow(
+    creature: Creature,
+    phase: RoundPhase,
+    onEditHp: () -> Unit,
+    onRemove: () -> Unit,
+) {
     // While collecting, a creature with no speed factor yet is still being waited on.
     val initLabel = when {
         creature.initiative != null -> creature.initiative.toString()
@@ -155,7 +175,9 @@ private fun CreatureRow(creature: Creature, phase: RoundPhase, onRemove: () -> U
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(creature.name, modifier = Modifier.weight(3f))
-            Text("${creature.currentHp} / ${creature.maxHp}", modifier = Modifier.weight(2f))
+            TextButton(onClick = onEditHp, modifier = Modifier.weight(2f)) {
+                Text("${creature.currentHp} / ${creature.maxHp}")
+            }
             Text(initLabel, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = onRemove, modifier = Modifier.weight(1f)) { Text("Remove") }
         }
